@@ -722,6 +722,7 @@ async def get_company_info(
             currency=info.get("currency", "USD"),
             shares_outstanding=Decimal(info["sharesOutstanding"]) if "sharesOutstanding" in info and info["sharesOutstanding"] else None,
             float_shares=Decimal(info["floatShares"]) if "floatShares" in info and info["floatShares"] else None,
+            current_price=Decimal(info["currentPrice"]) if "currentPrice" in info and info["currentPrice"] else None,
             metadata={
                 "country": info.get("country"),
                 "city": info.get("city"),

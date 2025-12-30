@@ -338,6 +338,7 @@ class CompanyInfoSonucu(BaseModel):
     currency: str = ""
     shares_outstanding: Optional[Decimal] = None
     float_shares: Optional[Decimal] = None
+    current_price: Optional[Decimal] = Field(default=None, description="Current stock price")
     metadata: Dict[str, Any] = Field(default_factory=dict, description="Additional info fields")
 
     model_config = ConfigDict(
@@ -360,6 +361,7 @@ class CompanyInfoSonucu(BaseModel):
                 "currency": "USD",
                 "shares_outstanding": 15550000000,
                 "float_shares": 15500000000,
+                "current_price": 185.92,
                 "metadata": {"country": "United States", "full_time_employees": 161000}
             }
         }
