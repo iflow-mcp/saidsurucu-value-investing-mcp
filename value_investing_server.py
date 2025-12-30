@@ -699,7 +699,8 @@ async def get_company_info(
         if data.get("error"):
             raise ToolError(f"Failed to fetch company info: {data['error']}")
 
-        info = data.get("data", {})
+        # yfinance_provider returns info directly (no "data" wrapper)
+        info = data
 
         # Extract fields with safe defaults for Optional fields
         from decimal import Decimal
