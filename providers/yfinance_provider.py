@@ -237,7 +237,7 @@ class YahooFinanceProvider:
             return None
 
     async def get_analyst_estimates(self, ticker: str, market: str = "US") -> Dict[str, Any]:
-        """Fetches analyst growth estimates."""
+        """Fetches analyst growth estimates, price targets, and recommendations."""
         try:
             ticker_obj = self._get_ticker(ticker, market=market)
 
@@ -265,9 +265,37 @@ class YahooFinanceProvider:
             except Exception as e:
                 logger.debug(f"Could not fetch price targets: {e}")
 
+            # Recommendations
+            recommendations = {}
+            try:
+                if hasattr(ticker_obj, 'recommendations') and ticker_obj.recommendations is not None:
+                    rec_df = ticker_obj.recommendations
+                    if not rec_df.empty:
+                        # Get the most recent recommendation
+                        latest = rec_df.iloc[-1].to_dict()
+                        recommendations = {
+                            'period': latest.get('period', 'current'),
+                            'strongBuy': int(latest.get('strongBuy', 0)),
+                            'buy': int(latest.get('buy', 0)),
+                            'hold': int(latest.get('hold', 0)),
+                            'sell': int(latest.get('sell', 0)),
+                            'strongSell': int(latest.get('strongSell', 0)),
+                        }
+            except Exception as e:
+                logger.debug(f"Could not fetch recommendations: {e}")
+
+            # Recommendation summary from info
+            info = ticker_obj.info
+            recommendation_summary = {
+                'recommendationMean': info.get('recommendationMean'),
+                'recommendationKey': info.get('recommendationKey'),
+            }
+
             return {
                 "growth_estimates": growth_estimates,
-                "price_targets": price_targets
+                "price_targets": price_targets,
+                "recommendations": recommendations,
+                "recommendation_summary": recommendation_summary,
             }
         except Exception as e:
             logger.exception(f"Error fetching analyst estimates for {ticker}")

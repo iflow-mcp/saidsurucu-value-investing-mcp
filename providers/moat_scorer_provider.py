@@ -51,20 +51,27 @@ class MoatScorerProvider:
             balance_table = balance_sheet.get("table", [])
             cash_table = cash_flow.get("table", [])
 
+            # Get date columns from the first row (exclude 'Item' column)
+            if not income_table:
+                return []
+
+            # Date columns are all keys except 'Item'
+            date_columns = [k for k in income_table[0].keys() if k != "Item"]
+            # Limit to requested years
+            date_columns = date_columns[:years]
+
             financials = []
 
-            # Extract data for each available year (up to 'years' limit)
-            num_years = min(len(income_table), years) if income_table else 0
-
-            for i in range(num_years):
+            # Extract data for each date column
+            for date_col in date_columns:
                 year_data = {
-                    "year": income_table[i].get("period", f"Year {i}"),
-                    "revenue": self._extract_value(income_table, i, "Total Revenue"),
-                    "gross_profit": self._extract_value(income_table, i, "Gross Profit"),
-                    "net_income": self._extract_value(income_table, i, "Net Income"),
-                    "total_assets": self._extract_value(balance_table, i, "Total Assets"),
-                    "total_equity": self._extract_value(balance_table, i, "Total Equity"),
-                    "operating_cash_flow": self._extract_value(cash_table, i, "Operating Cash Flow"),
+                    "year": date_col,
+                    "revenue": self._extract_value(income_table, date_col, "Total Revenue"),
+                    "gross_profit": self._extract_value(income_table, date_col, "Gross Profit"),
+                    "net_income": self._extract_value(income_table, date_col, "Net Income"),
+                    "total_assets": self._extract_value(balance_table, date_col, "Total Assets"),
+                    "total_equity": self._extract_value(balance_table, date_col, "Total Equity"),
+                    "operating_cash_flow": self._extract_value(cash_table, date_col, "Operating Cash Flow"),
                 }
 
                 # Calculate derived metrics
@@ -97,42 +104,47 @@ class MoatScorerProvider:
     def _extract_value(
         self,
         table: List[Dict],
-        period_index: int,
+        date_column: str,
         line_item: str
     ) -> float:
         """
         Extract a specific line item value from financial statement table.
 
+        Table structure: [{"Item": "Total Revenue", "2024-09-30": 123.0, "2023-09-30": 456.0}, ...]
+
         Args:
-            table: Financial statement table
-            period_index: Which period (0=most recent, 1=previous year, etc.)
-            line_item: Name of the line item to extract
+            table: Financial statement table (list of row dicts)
+            date_column: Which date column to extract (e.g., "2024-09-30")
+            line_item: Name of the line item to extract (e.g., "Total Revenue")
 
         Returns:
             Float value or 0.0 if not found
         """
         try:
-            if not table or period_index >= len(table):
+            if not table:
                 return 0.0
 
-            period_data = table[period_index]
+            # Find the row with matching line item
+            for row in table:
+                item_name = row.get("Item", "")
+                if line_item.lower() in item_name.lower():
+                    value = row.get(date_column, 0.0)
 
-            # Search for line item (case-insensitive partial match)
-            for key, value in period_data.items():
-                if line_item.lower() in key.lower():
-                    if value is None:
+                    # Handle None, nan, and string values
+                    if value is None or (isinstance(value, float) and value != value):  # nan check
                         return 0.0
+
                     # Handle string values with commas or other formatting
                     if isinstance(value, str):
-                        # Remove commas and convert to float
                         cleaned_value = value.replace(',', '').strip()
                         return float(cleaned_value) if cleaned_value else 0.0
+
                     return float(value)
 
             return 0.0
 
         except Exception as e:
-            logger.debug(f"Error extracting {line_item}: {e}")
+            logger.debug(f"Error extracting {line_item} from {date_column}: {e}")
             return 0.0
 
     # ========================================================================
