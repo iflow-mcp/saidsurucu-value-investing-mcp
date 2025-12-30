@@ -850,17 +850,25 @@ class ValueInvestingProvider:
             recent_transactions = []
             for txn in insider_txns_raw[:10]:  # Latest 10 transactions
                 try:
+                    # Convert Timestamp to string if needed
+                    txn_date = txn.get("Start Date", "Unknown")
+                    if hasattr(txn_date, 'strftime'):
+                        txn_date = txn_date.strftime("%Y-%m-%d")
+                    else:
+                        txn_date = str(txn_date)
+
                     recent_transactions.append(
                         InsiderTransaction(
-                            insider_name=txn.get("Insider Trading", "Unknown"),
-                            transaction_type=txn.get("Transaction", "Unknown"),
-                            shares=txn.get("Shares", 0) or 0,
+                            insider_name=txn.get("Insider", "Unknown"),
+                            position=txn.get("Position"),
+                            transaction_type=txn.get("Transaction") or txn.get("Text", "Unknown"),
+                            shares=int(txn.get("Shares", 0) or 0),
                             price_per_share=(
                                 Decimal(str(txn.get("Value", 0) or 0))
                                 if txn.get("Value")
                                 else None
                             ),
-                            transaction_date=txn.get("Start Date", "Unknown"),
+                            transaction_date=txn_date,
                         )
                     )
                 except Exception as e:
@@ -875,13 +883,20 @@ class ValueInvestingProvider:
             top_institutions = []
             for holder in institutional_holders_raw[:10]:  # Top 10 institutions
                 try:
+                    # Convert Timestamp to string if needed
+                    date_val = holder.get("Date Reported", "Unknown")
+                    if hasattr(date_val, 'strftime'):
+                        date_val = date_val.strftime("%Y-%m-%d")
+                    else:
+                        date_val = str(date_val)
+
                     top_institutions.append(
                         InstitutionalHolder(
                             holder_name=holder.get("Holder", "Unknown"),
-                            shares=holder.get("Shares", 0) or 0,
-                            date_reported=holder.get("Date Reported", "Unknown"),
-                            percent_out=holder.get("pctHeld", 0.0) or 0.0,
-                            value=Decimal(str(holder.get("Value", 0) or 0)),
+                            shares_held=int(holder.get("Shares", 0) or 0),
+                            date_reported=date_val,
+                            percent_held=float(holder.get("pctHeld", 0.0) or 0.0),
+                            value_held=Decimal(str(holder.get("Value", 0) or 0)),
                         )
                     )
                 except Exception as e:
@@ -893,13 +908,20 @@ class ValueInvestingProvider:
             top_mutual_funds = []
             for holder in mutualfund_holders_raw[:10]:  # Top 10 mutual funds
                 try:
+                    # Convert Timestamp to string if needed
+                    date_val = holder.get("Date Reported", "Unknown")
+                    if hasattr(date_val, 'strftime'):
+                        date_val = date_val.strftime("%Y-%m-%d")
+                    else:
+                        date_val = str(date_val)
+
                     top_mutual_funds.append(
                         InstitutionalHolder(
                             holder_name=holder.get("Holder", "Unknown"),
-                            shares=holder.get("Shares", 0) or 0,
-                            date_reported=holder.get("Date Reported", "Unknown"),
-                            percent_out=holder.get("pctHeld", 0.0) or 0.0,
-                            value=Decimal(str(holder.get("Value", 0) or 0)),
+                            shares_held=int(holder.get("Shares", 0) or 0),
+                            date_reported=date_val,
+                            percent_held=float(holder.get("pctHeld", 0.0) or 0.0),
+                            value_held=Decimal(str(holder.get("Value", 0) or 0)),
                         )
                     )
                 except Exception as e:
@@ -907,7 +929,7 @@ class ValueInvestingProvider:
                     continue
 
             # Calculate concentration risk (top 3 institutions)
-            concentration_top3 = sum(h.percent_out for h in top_institutions[:3])
+            concentration_top3 = sum(h.percent_held for h in top_institutions[:3])
 
             # Assess concentration risk
             if concentration_top3 < 0.20:
