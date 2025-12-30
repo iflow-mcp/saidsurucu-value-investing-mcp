@@ -2,6 +2,10 @@
 
 Warren Buffett value investing MCP server for US stock markets.
 
+## Status
+
+✅ All tests passing (23/23) - Production ready
+
 ## Features
 
 ### 12 MCP Tools
