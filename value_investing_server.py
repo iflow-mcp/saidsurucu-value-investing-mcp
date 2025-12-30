@@ -876,8 +876,6 @@ async def get_analyst_estimates(
         if data.get("error"):
             raise ToolError(f"Failed to fetch analyst estimates: {data['error']}")
 
-        info = data.get("data", {})
-
         # Extract analyst data with safe defaults
         from decimal import Decimal
 
@@ -888,27 +886,40 @@ async def get_analyst_estimates(
         except Exception:
             current_price = None
 
+        # Extract from provider structure
+        price_targets = data.get("price_targets", {})
+        growth_estimates = data.get("growth_estimates", {})
+
+        # Extract LTG (Long-Term Growth) from growth estimates if available
+        stock_trend = growth_estimates.get("stockTrend", {})
+        ltg_growth = stock_trend.get("LTG")  # May be nan or None
+
+        # Convert nan to None
+        import math
+        if ltg_growth is not None and (math.isnan(ltg_growth) if isinstance(ltg_growth, float) else False):
+            ltg_growth = None
+
         return AnalystEstimatesSonucu(
             ticker=ticker,
             current_price=current_price,
-            target_price_mean=Decimal(str(info["targetMeanPrice"])) if "targetMeanPrice" in info and info["targetMeanPrice"] else None,
-            target_price_low=Decimal(str(info["targetLowPrice"])) if "targetLowPrice" in info and info["targetLowPrice"] else None,
-            target_price_high=Decimal(str(info["targetHighPrice"])) if "targetHighPrice" in info and info["targetHighPrice"] else None,
-            target_price_median=Decimal(str(info["targetMedianPrice"])) if "targetMedianPrice" in info and info["targetMedianPrice"] else None,
-            number_of_analysts=info.get("numberOfAnalystOpinions"),
-            recommendation=info.get("recommendationKey"),
-            recommendation_mean=info.get("recommendationMean"),
-            revenue_growth_quarterly=info.get("revenueQuarterlyGrowth"),
-            revenue_growth_annual=info.get("revenueGrowth"),
-            earnings_growth_quarterly=info.get("earningsQuarterlyGrowth"),
-            earnings_growth_annual=info.get("earningsGrowth"),
-            earnings_growth_next_5y=info.get("earningsGrowth"),  # Using general earnings growth
-            eps_current_year=Decimal(str(info["currentYearEPS"])) if "currentYearEPS" in info and info["currentYearEPS"] else None,
-            eps_next_year=Decimal(str(info["nextYearEPS"])) if "nextYearEPS" in info and info["nextYearEPS"] else None,
-            eps_current_quarter=Decimal(str(info["currentQuarterEPS"])) if "currentQuarterEPS" in info and info["currentQuarterEPS"] else None,
-            eps_next_quarter=Decimal(str(info["nextQuarterEPS"])) if "nextQuarterEPS" in info and info["nextQuarterEPS"] else None,
+            target_price_mean=Decimal(str(price_targets["mean"])) if price_targets.get("mean") else None,
+            target_price_low=Decimal(str(price_targets["low"])) if price_targets.get("low") else None,
+            target_price_high=Decimal(str(price_targets["high"])) if price_targets.get("high") else None,
+            target_price_median=None,  # Not provided by yfinance
+            number_of_analysts=None,  # Not directly available
+            recommendation=None,  # Not provided in this structure
+            recommendation_mean=None,  # Not provided in this structure
+            revenue_growth_quarterly=None,  # Not in growth_estimates
+            revenue_growth_annual=None,  # Not in growth_estimates
+            earnings_growth_quarterly=None,  # Not in growth_estimates
+            earnings_growth_annual=None,  # Not in growth_estimates
+            earnings_growth_next_5y=Decimal(str(ltg_growth)) if ltg_growth else None,
+            eps_current_year=None,  # Not in growth_estimates
+            eps_next_year=None,  # Not in growth_estimates
+            eps_current_quarter=None,  # Not in growth_estimates
+            eps_next_quarter=None,  # Not in growth_estimates
             metadata={
-                "analyst_report_count": info.get("numberOfAnalystOpinions"),
+                "analyst_report_count": None,
                 "last_updated": datetime.now().strftime("%Y-%m-%d")
             }
         )
