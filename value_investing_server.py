@@ -2,7 +2,7 @@
 Value Investing MCP Server
 
 Warren Buffett value investing MCP server for US stocks.
-Provides 7 tools for comprehensive value investing analysis.
+Provides 17 tools for comprehensive value investing analysis.
 """
 import logging
 import asyncio
@@ -17,7 +17,8 @@ from providers.yfinance_provider import YahooFinanceProvider
 from providers.worldbank_provider import WorldBankProvider
 from providers.value_investing_provider import ValueInvestingProvider
 from providers.moat_scorer_provider import MoatScorerProvider
-from models.value_investing_models import (
+from models import (
+    # Core value investing models (Tools 1-7)
     OwnerEarningsSonucu,
     IntrinsicValueSonucu,
     MoatScoreSonucu,
@@ -25,12 +26,18 @@ from models.value_investing_models import (
     PositionSizingSonucu,
     BuffettIndicatorSonucu,
     CompleteValueAnalysisSonucu,
-    # Raw data access models
+    # Raw data access models (Tools 8-11)
     FinancialStatementSonucu,
     CompanyInfoSonucu,
     PriceDataPoint,
     HistoricalPricesSonucu,
     AnalystEstimatesSonucu,
+    # New consolidated tool models (Tools 12-16)
+    StockScreenerSonucu,
+    OwnershipAnalysisSonucu,
+    DividendAnalysisSonucu,
+    AnalystRatingsSonucu,
+    RiskMetricsSonucu,
 )
 
 # Configure logging
@@ -49,9 +56,9 @@ app = FastMCP(
     instructions="""
     Warren Buffett Value Investing MCP Server for US Markets
 
-    Provides comprehensive value investing analysis tools based on Warren Buffett's methodology:
+    Provides 17 comprehensive value investing analysis tools based on Warren Buffett's methodology:
 
-    Core Calculations:
+    Core Calculations (Tools 1-7):
     1. Owner Earnings - True economic earnings (NI + D&A - CapEx - ΔWC)
     2. Intrinsic Value - 10-year DCF with conservative Buffett parameters
     3. Moat Score - Economic moat assessment (10 factors, 0-100 scale)
@@ -60,8 +67,21 @@ app = FastMCP(
     6. Buffett Indicator - Market valuation (Total Market Cap / GDP)
     7. Complete Analysis - All-in-one comprehensive stock analysis
 
+    Raw Data Access (Tools 8-11):
+    8. Financial Statements - Balance Sheet, Income, Cash Flow
+    9. Company Info - Profile, sector, fundamentals
+    10. Historical Prices - OHLCV price data
+    11. Analyst Estimates - Price targets and growth forecasts
+
+    New Consolidated Tools (Tools 12-16):
+    12. Stock Screener - Filter stocks with 96 equity filters (yfscreen)
+    13. Ownership Analysis - Insider & institutional ownership patterns
+    14. Dividend Analysis - 5-factor dividend safety scoring
+    15. Analyst Ratings - Consensus, price targets, earnings estimates
+    16. Risk Metrics - Multi-dimensional risk assessment (Altman Z-Score)
+
     Markets: US stocks only (NASDAQ, NYSE, S&P 500)
-    Data Sources: Yahoo Finance, World Bank API
+    Data Sources: Yahoo Finance, World Bank API, yfscreen
 
     Usage: Call individual tools or use analyze_stock_complete for full analysis.
     """
@@ -941,6 +961,360 @@ async def get_analyst_estimates(
     except Exception as e:
         logger.error(f"Error in get_analyst_estimates: {e}")
         raise ToolError(f"Failed to fetch analyst estimates for {ticker}: {str(e)}")
+
+
+# ============================================================================
+# TOOL 12: STOCK SCREENER
+# ============================================================================
+
+@app.tool()
+async def stock_screener(
+    preset: str = None,
+    filters: dict = None,
+    limit: int = 25,
+    region: str = "US"
+) -> StockScreenerSonucu:
+    """
+    Screen stocks using 96 equity filters or predefined value investing presets.
+
+    Uses yfscreen library to filter stocks based on fundamental metrics following
+    Warren Buffett's value investing principles. Supports custom filters or presets.
+
+    Args:
+        preset: Predefined filter preset. Options:
+            - "value_stocks": Classic value (low P/E, high ROE, low debt)
+            - "buffett_style": Buffett criteria (moat, FCF, low debt)
+            - "dividend_aristocrats": Dividend growth (5yr, low payout)
+            - "quality_moat": Quality companies (high ROIC, margins)
+        filters: Custom filter dictionary. Available filters include:
+            - pe_ratio_max, roe_min, debt_to_equity_max
+            - dividend_yield_min, payout_ratio_max
+            - revenue_growth_min, earnings_growth_min
+            (See StockScreenerFilters model for all 96 available filters)
+        limit: Maximum number of stocks to return (default: 25)
+        region: Market region code (default: "US")
+
+    Returns:
+        StockScreenerSonucu with matched stocks and applied filters
+
+    Example:
+        >>> await stock_screener(preset="buffett_style", limit=10)
+        {
+            "preset_used": "buffett_style",
+            "filters_applied": {"pe_ratio_max": 20, "roe_min": 0.15, ...},
+            "stocks": [
+                {
+                    "ticker": "JNJ",
+                    "company_name": "Johnson & Johnson",
+                    "pe_ratio": 16.5,
+                    "roe": 0.28,
+                    "score": 85
+                },
+                ...
+            ],
+            "total_matches": 10,
+            "screened_date": "2024-01-15"
+        }
+    """
+    try:
+        logger.info(f"Tool called: stock_screener(preset={preset}, filters={filters}, limit={limit}, region={region})")
+
+        result = await yf_provider.screen_stocks(
+            filters=filters,
+            preset=preset,
+            limit=limit,
+            region=region
+        )
+
+        return StockScreenerSonucu(**result)
+
+    except ToolError:
+        raise
+    except Exception as e:
+        logger.error(f"Error in stock_screener: {e}")
+        raise ToolError(f"Failed to screen stocks: {str(e)}")
+
+
+# ============================================================================
+# TOOL 13: OWNERSHIP ANALYSIS
+# ============================================================================
+
+@app.tool()
+async def get_ownership_analysis(ticker: str, market: str = "US") -> OwnershipAnalysisSonucu:
+    """
+    Analyze insider and institutional ownership patterns with investment signals.
+
+    Examines ownership structure, insider trading activity (3-month window), and
+    institutional holdings to generate buy/sell signals. Follows Buffett's principle
+    of "skin in the game" and institutional validation.
+
+    Args:
+        ticker: Stock ticker symbol (e.g., 'AAPL', 'MSFT')
+        market: Market identifier (default: 'US')
+
+    Returns:
+        OwnershipAnalysisSonucu with ownership breakdown and investment signals
+
+    Example:
+        >>> await get_ownership_analysis("AAPL")
+        {
+            "ticker": "AAPL",
+            "ownership_breakdown": {
+                "insider_ownership_pct": 0.07,
+                "institutional_ownership_pct": 0.61,
+                "float_pct": 0.99,
+                "shares_outstanding": 15552752000,
+                "ownership_quality": 75,
+                "quality_rating": "GOOD"
+            },
+            "insider_activity_summary": {
+                "total_bought_shares": 125000,
+                "total_sold_shares": 50000,
+                "buy_sell_ratio": 2.5,
+                "insider_signal": "BUY"
+            },
+            "top_institutional_holders": [
+                {
+                    "name": "Vanguard Group Inc",
+                    "shares": 1290933824,
+                    "pct_held": 0.083
+                },
+                ...
+            ],
+            "investment_signal": "BULLISH",
+            "analysis_date": "2024-01-15"
+        }
+    """
+    try:
+        logger.info(f"Tool called: get_ownership_analysis(ticker={ticker}, market={market})")
+
+        result = await vi_provider.analyze_ownership(ticker=ticker, market=market)
+
+        return result
+
+    except ToolError:
+        raise
+    except Exception as e:
+        logger.error(f"Error in get_ownership_analysis: {e}")
+        raise ToolError(f"Failed to analyze ownership for {ticker}: {str(e)}")
+
+
+# ============================================================================
+# TOOL 14: DIVIDEND ANALYSIS
+# ============================================================================
+
+@app.tool()
+async def get_dividend_analysis(ticker: str, market: str = "US") -> DividendAnalysisSonucu:
+    """
+    Analyze dividend safety and growth with 5-factor safety scoring (0-100 scale).
+
+    Evaluates dividend sustainability using 5 key factors: payout ratio, earnings
+    coverage, cash flow coverage, balance sheet strength, and growth sustainability.
+    Provides investor suitability recommendations.
+
+    Args:
+        ticker: Stock ticker symbol (e.g., 'JNJ', 'KO', 'PG')
+        market: Market identifier (default: 'US')
+
+    Returns:
+        DividendAnalysisSonucu with safety score, growth metrics, and suitability
+
+    Example:
+        >>> await get_dividend_analysis("JNJ")
+        {
+            "ticker": "JNJ",
+            "dividend_metrics": {
+                "current_yield": 0.029,
+                "dividend_rate": 4.68,
+                "payout_ratio": 0.52,
+                "ex_dividend_date": "2024-02-26",
+                "payment_date": "2024-03-12"
+            },
+            "dividend_growth": {
+                "growth_1yr": 0.055,
+                "growth_3yr_cagr": 0.061,
+                "growth_5yr_cagr": 0.059,
+                "consecutive_increases": 62,
+                "growth_quality": "EXCELLENT"
+            },
+            "dividend_safety": {
+                "safety_score": 82,
+                "payout_ratio_score": 18,
+                "earnings_coverage_score": 17,
+                "cash_flow_coverage_score": 19,
+                "balance_sheet_score": 16,
+                "growth_sustainability_score": 12,
+                "safety_rating": "VERY SAFE"
+            },
+            "investor_suitability": "INCOME INVESTOR",
+            "analysis_date": "2024-01-15"
+        }
+    """
+    try:
+        logger.info(f"Tool called: get_dividend_analysis(ticker={ticker}, market={market})")
+
+        result = await vi_provider.analyze_dividends(ticker=ticker, market=market)
+
+        return result
+
+    except ToolError:
+        raise
+    except Exception as e:
+        logger.error(f"Error in get_dividend_analysis: {e}")
+        raise ToolError(f"Failed to analyze dividends for {ticker}: {str(e)}")
+
+
+# ============================================================================
+# TOOL 15: ANALYST RATINGS
+# ============================================================================
+
+@app.tool()
+async def get_analyst_ratings(ticker: str, market: str = "US") -> AnalystRatingsSonucu:
+    """
+    Analyze analyst consensus, price targets, and earnings estimates.
+
+    Aggregates Wall Street analyst recommendations, price targets, and forward
+    earnings/revenue estimates. Calculates consensus strength and sentiment.
+
+    Args:
+        ticker: Stock ticker symbol (e.g., 'AAPL', 'MSFT')
+        market: Market identifier (default: 'US')
+
+    Returns:
+        AnalystRatingsSonucu with consensus, targets, estimates, and sentiment
+
+    Example:
+        >>> await get_analyst_ratings("AAPL")
+        {
+            "ticker": "AAPL",
+            "current_price": 185.50,
+            "recommendation_summary": {
+                "strong_buy": 18,
+                "buy": 25,
+                "hold": 7,
+                "sell": 1,
+                "strong_sell": 0,
+                "total_analysts": 51,
+                "consensus": "BUY",
+                "consensus_strength": "STRONG"
+            },
+            "price_targets": {
+                "mean": 205.30,
+                "median": 200.00,
+                "high": 250.00,
+                "low": 170.00,
+                "upside_pct": 0.107
+            },
+            "earnings_estimates": {
+                "current_quarter": 1.52,
+                "next_quarter": 1.61,
+                "current_year": 6.15,
+                "next_year": 6.72
+            },
+            "revenue_estimates": {
+                "current_quarter": 118500000000,
+                "next_quarter": 123200000000,
+                "current_year": 385000000000,
+                "next_year": 411000000000
+            },
+            "growth_estimates": {
+                "next_5_years_annual": 0.095,
+                "past_5_years_annual": 0.112
+            },
+            "analyst_sentiment": "BULLISH",
+            "recommendation": "Consider buying on pullbacks to $200 target",
+            "analysis_date": "2024-01-15"
+        }
+    """
+    try:
+        logger.info(f"Tool called: get_analyst_ratings(ticker={ticker}, market={market})")
+
+        result = await vi_provider.analyze_analyst_ratings(ticker=ticker, market=market)
+
+        return result
+
+    except ToolError:
+        raise
+    except Exception as e:
+        logger.error(f"Error in get_analyst_ratings: {e}")
+        raise ToolError(f"Failed to analyze analyst ratings for {ticker}: {str(e)}")
+
+
+# ============================================================================
+# TOOL 16: RISK METRICS
+# ============================================================================
+
+@app.tool()
+async def get_risk_metrics(ticker: str, market: str = "US") -> RiskMetricsSonucu:
+    """
+    Multi-dimensional risk assessment with Altman Z-Score bankruptcy prediction.
+
+    Evaluates 4 risk dimensions: governance (25%), short interest (15%), volatility
+    (25%), and financial health (35%). Calculates Altman Z-Score for solvency risk.
+    Overall risk score: 0-100 (lower is better).
+
+    Args:
+        ticker: Stock ticker symbol (e.g., 'AAPL', 'TSLA')
+        market: Market identifier (default: 'US')
+
+    Returns:
+        RiskMetricsSonucu with comprehensive risk assessment and suitability
+
+    Example:
+        >>> await get_risk_metrics("AAPL")
+        {
+            "ticker": "AAPL",
+            "governance_risk": {
+                "audit_risk": 1,
+                "board_risk": 1,
+                "compensation_risk": 1,
+                "shareholder_rights_risk": 1,
+                "overall_governance_risk": 10,
+                "governance_quality": "EXCELLENT"
+            },
+            "short_interest": {
+                "shares_short": 95234000,
+                "short_ratio": 1.2,
+                "short_percent_of_float": 0.006,
+                "short_percent_of_shares": 0.006,
+                "squeeze_potential": "LOW",
+                "short_sentiment": "NEUTRAL"
+            },
+            "volatility": {
+                "beta": 1.28,
+                "week_52_high": 199.62,
+                "week_52_low": 164.08,
+                "current_price": 185.50,
+                "range_position": 0.60,
+                "volatility_rating": "MODERATE"
+            },
+            "financial_health": {
+                "altman_z_score": 4.82,
+                "debt_to_equity": 1.78,
+                "current_ratio": 0.98,
+                "quick_ratio": 0.82,
+                "leverage_risk": "MODERATE",
+                "liquidity_risk": "LOW",
+                "solvency_risk": "LOW"
+            },
+            "overall_risk_score": 28,
+            "risk_rating": "LOW RISK",
+            "suitable_for": "MODERATE",
+            "analysis_date": "2024-01-15"
+        }
+    """
+    try:
+        logger.info(f"Tool called: get_risk_metrics(ticker={ticker}, market={market})")
+
+        result = await vi_provider.analyze_risk_metrics(ticker=ticker, market=market)
+
+        return result
+
+    except ToolError:
+        raise
+    except Exception as e:
+        logger.error(f"Error in get_risk_metrics: {e}")
+        raise ToolError(f"Failed to analyze risk metrics for {ticker}: {str(e)}")
 
 
 # ============================================================================
