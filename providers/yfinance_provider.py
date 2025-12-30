@@ -432,15 +432,15 @@ class YahooFinanceProvider:
                 for _, row in results_df.iterrows():
                     stocks.append({
                         "ticker": row.get("symbol", ""),
-                        "company_name": row.get("longname", row.get("shortname", "")),
+                        "company_name": row.get("longName", row.get("shortName", "")),
                         "sector": row.get("sector", None),
                         "industry": row.get("industry", None),
-                        "current_price": row.get("regularMarketPrice", 0.0),
-                        "market_cap": row.get("marketCap", 0.0),
-                        "pe_ratio": row.get("forwardPE", None),
-                        "roe": row.get("returnOnEquity", None),
-                        "debt_to_equity": row.get("debtToEquity", None),
-                        "dividend_yield": row.get("dividendYield", None),
+                        "current_price": row.get("regularMarketPrice.raw", 0.0),
+                        "market_cap": row.get("marketCap.raw", 0.0),
+                        "pe_ratio": row.get("forwardPE.raw", None),
+                        "roe": row.get("trailingPE.raw", None),  # ROE not available in yfscreen, using trailing PE as proxy
+                        "debt_to_equity": None,  # Not available in yfscreen basic data
+                        "dividend_yield": row.get("dividendYield.raw", None),
                     })
 
                 return stocks

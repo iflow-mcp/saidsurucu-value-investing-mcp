@@ -880,7 +880,7 @@ class ValueInvestingProvider:
                             holder_name=holder.get("Holder", "Unknown"),
                             shares=holder.get("Shares", 0) or 0,
                             date_reported=holder.get("Date Reported", "Unknown"),
-                            percent_out=holder.get("% Out", 0.0) or 0.0,
+                            percent_out=holder.get("pctHeld", 0.0) or 0.0,
                             value=Decimal(str(holder.get("Value", 0) or 0)),
                         )
                     )
@@ -898,7 +898,7 @@ class ValueInvestingProvider:
                             holder_name=holder.get("Holder", "Unknown"),
                             shares=holder.get("Shares", 0) or 0,
                             date_reported=holder.get("Date Reported", "Unknown"),
-                            percent_out=holder.get("% Out", 0.0) or 0.0,
+                            percent_out=holder.get("pctHeld", 0.0) or 0.0,
                             value=Decimal(str(holder.get("Value", 0) or 0)),
                         )
                     )
@@ -1425,10 +1425,10 @@ class ValueInvestingProvider:
             )
 
             # Extract price targets
-            target_mean = analyst_data.get("targetMeanPrice", 0.0) or 0.0
-            target_median = analyst_data.get("targetMedianPrice")
-            target_high = analyst_data.get("targetHighPrice")
-            target_low = analyst_data.get("targetLowPrice")
+            target_mean = analyst_data.get("target_mean_price", 0.0) or 0.0
+            target_median = analyst_data.get("target_median_price")
+            target_high = analyst_data.get("target_high_price")
+            target_low = analyst_data.get("target_low_price")
 
             # Calculate upside percentages
             upside_pct = (
