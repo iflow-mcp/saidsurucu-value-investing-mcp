@@ -629,8 +629,8 @@ async def get_financial_statements(
         if data.get("error"):
             raise ToolError(f"Failed to fetch {statement_type}: {data['error']}")
 
-        # Get the statement data
-        statements = data.get("data", [])
+        # Get the statement data (key is "table" from yfinance_provider)
+        statements = data.get("table", [])
 
         # Extract metadata from info if available
         metadata = {
@@ -788,8 +788,8 @@ async def get_historical_prices(
         if data.get("error"):
             raise ToolError(f"Failed to fetch historical prices: {data['error']}")
 
-        # Get price data
-        price_data = data.get("data", [])
+        # Get price data (key is "data_points" from yfinance_provider)
+        price_data = data.get("data_points", [])
 
         # Convert to PriceDataPoint objects
         from decimal import Decimal

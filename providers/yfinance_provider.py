@@ -173,7 +173,7 @@ class YahooFinanceProvider:
             data_points = []
             for index, row in hist_df.iterrows():
                 data_points.append({
-                    'date': index.to_pydatetime(),
+                    'date': index.strftime('%Y-%m-%d'),
                     'open': row['Open'],
                     'high': row['High'],
                     'low': row['Low'],
