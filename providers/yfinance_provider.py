@@ -153,6 +153,7 @@ class YahooFinanceProvider:
         self,
         ticker: str,
         period: str = "1mo",
+        interval: str = "1d",
         start_date: str = None,
         end_date: str = None,
         market: str = "US"
@@ -162,9 +163,9 @@ class YahooFinanceProvider:
             ticker_obj = self._get_ticker(ticker, market=market)
 
             if start_date or end_date:
-                hist_df = ticker_obj.history(start=start_date, end=end_date)
+                hist_df = ticker_obj.history(start=start_date, end=end_date, interval=interval)
             else:
-                hist_df = ticker_obj.history(period=period)
+                hist_df = ticker_obj.history(period=period, interval=interval)
 
             if hist_df.empty:
                 return {"data_points": []}

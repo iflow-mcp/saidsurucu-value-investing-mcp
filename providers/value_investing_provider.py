@@ -572,12 +572,15 @@ class ValueInvestingProvider:
 
             # Get Wilshire 5000 Total Market Index (proxy for total US market cap)
             w5000_info = await self.yf.get_company_info("^W5000", market="US")
-            total_market_cap = w5000_info.get("marketCap", 0)
+            total_market_cap = w5000_info.get("marketCap")
+
+            if total_market_cap is None:
+                raise ValueError("Wilshire 5000 market cap is not available (returned None)")
 
             if total_market_cap == 0:
-                raise ValueError("Unable to fetch Wilshire 5000 market cap")
+                raise ValueError("Wilshire 5000 market cap is zero")
 
-            total_market_cap_billions = total_market_cap / 1e9
+            total_market_cap_billions = float(total_market_cap) / 1e9
 
             # Get US GDP (most recent year) - for future absolute GDP calculation
             _gdp_data = await self.wb.get_gdp_growth("US", years=1)
