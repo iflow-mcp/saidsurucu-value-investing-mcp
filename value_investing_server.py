@@ -899,6 +899,10 @@ async def get_analyst_estimates(
         if ltg_growth is not None and (math.isnan(ltg_growth) if isinstance(ltg_growth, float) else False):
             ltg_growth = None
 
+        # Calculate data availability
+        has_price_targets = bool(price_targets.get("mean"))
+        has_growth_estimates = bool(ltg_growth)
+
         return AnalystEstimatesSonucu(
             ticker=ticker,
             current_price=current_price,
@@ -920,7 +924,15 @@ async def get_analyst_estimates(
             eps_next_quarter=None,  # Not in growth_estimates
             metadata={
                 "analyst_report_count": None,
-                "last_updated": datetime.now().strftime("%Y-%m-%d")
+                "last_updated": datetime.now().strftime("%Y-%m-%d"),
+                "data_availability": {
+                    "has_price_targets": has_price_targets,
+                    "has_growth_estimates": has_growth_estimates,
+                    "available_fields": [
+                        field for field in ["target_price_mean", "target_price_low", "target_price_high", "earnings_growth_next_5y"]
+                        if (price_targets.get("mean") if "price" in field else ltg_growth)
+                    ]
+                }
             }
         )
 

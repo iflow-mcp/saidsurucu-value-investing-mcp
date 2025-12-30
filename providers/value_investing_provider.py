@@ -583,17 +583,17 @@ class ValueInvestingProvider:
             except Exception as e:
                 logger.debug(f"Wilshire 5000 not available: {e}")
 
-            # Approach 2: Estimate from S&P 500 (covers ~80% of US market)
+            # Approach 2: Estimate from S&P 500 index (covers ~80% of US market)
             if total_market_cap_billions is None:
                 try:
-                    spy_info = await self.yf.get_company_info("SPY", market="US")
-                    spy_nav = spy_info.get("totalAssets") or spy_info.get("marketCap")
-                    if spy_nav and spy_nav > 0:
+                    gspc_info = await self.yf.get_company_info("^GSPC", market="US")
+                    sp500_market_cap = gspc_info.get("marketCap")
+                    if sp500_market_cap and sp500_market_cap > 0:
                         # S&P 500 is approximately 80% of total US market
-                        total_market_cap_billions = (float(spy_nav) / 1e9) / 0.80
-                        logger.info(f"Estimated from SPY: ${total_market_cap_billions:.1f}B")
+                        total_market_cap_billions = (float(sp500_market_cap) / 1e9) / 0.80
+                        logger.info(f"Estimated from S&P 500: ${total_market_cap_billions:.1f}B")
                 except Exception as e:
-                    logger.debug(f"SPY estimation failed: {e}")
+                    logger.debug(f"S&P 500 estimation failed: {e}")
 
             # Approach 3: Use conservative estimate based on recent data (Dec 2024)
             if total_market_cap_billions is None:

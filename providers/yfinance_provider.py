@@ -85,36 +85,75 @@ class YahooFinanceProvider:
 
         return df_reset.to_dict(orient='records')
 
-    async def get_company_info(self, ticker: str, market: str = "US") -> Dict[str, Any]:
-        """Fetches company profile information from Yahoo Finance."""
-        try:
-            ticker_obj = self._get_ticker(ticker, market=market)
-            info = ticker_obj.info
+    async def get_company_info(
+        self,
+        ticker: str,
+        market: str = "US",
+        max_retries: int = 3,
+        base_delay: float = 1.0
+    ) -> Dict[str, Any]:
+        """
+        Fetches company profile information from Yahoo Finance with retry logic.
 
-            return {
-                "symbol": info.get('symbol'),
-                "longName": info.get('longName'),
-                "sector": info.get('sector'),
-                "industry": info.get('industry'),
-                "fullTimeEmployees": info.get('fullTimeEmployees'),
-                "longBusinessSummary": info.get('longBusinessSummary'),
-                "city": info.get('city'),
-                "country": info.get('country'),
-                "website": info.get('website'),
-                "marketCap": info.get('marketCap'),
-                "sharesOutstanding": info.get('sharesOutstanding'),
-                "fiftyTwoWeekLow": info.get('fiftyTwoWeekLow'),
-                "fiftyTwoWeekHigh": info.get('fiftyTwoWeekHigh'),
-                "beta": info.get('beta'),
-                "trailingPE": info.get('trailingPE'),
-                "forwardPE": info.get('forwardPE'),
-                "dividendYield": info.get('dividendYield'),
-                "currency": info.get('currency'),
-                "currentPrice": info.get('currentPrice'),
-            }
-        except Exception as e:
-            logger.exception(f"Error fetching company info for {ticker}")
-            return {"error": str(e)}
+        Args:
+            ticker: Stock ticker symbol
+            market: Market identifier (default: "US")
+            max_retries: Maximum number of retry attempts (default: 3)
+            base_delay: Base delay in seconds for exponential backoff (default: 1.0)
+
+        Returns:
+            Dictionary with company information or error
+        """
+        import asyncio
+
+        for attempt in range(max_retries):
+            try:
+                ticker_obj = self._get_ticker(ticker, market=market)
+                info = ticker_obj.info
+
+                # Check if we got meaningful data (not all None)
+                required_fields = ["symbol", "longName", "marketCap"]
+                has_data = any(info.get(field) is not None for field in required_fields)
+
+                if has_data or attempt == max_retries - 1:
+                    return {
+                        "symbol": info.get('symbol'),
+                        "longName": info.get('longName'),
+                        "sector": info.get('sector'),
+                        "industry": info.get('industry'),
+                        "fullTimeEmployees": info.get('fullTimeEmployees'),
+                        "longBusinessSummary": info.get('longBusinessSummary'),
+                        "city": info.get('city'),
+                        "country": info.get('country'),
+                        "website": info.get('website'),
+                        "marketCap": info.get('marketCap'),
+                        "sharesOutstanding": info.get('sharesOutstanding'),
+                        "fiftyTwoWeekLow": info.get('fiftyTwoWeekLow'),
+                        "fiftyTwoWeekHigh": info.get('fiftyTwoWeekHigh'),
+                        "beta": info.get('beta'),
+                        "trailingPE": info.get('trailingPE'),
+                        "forwardPE": info.get('forwardPE'),
+                        "dividendYield": info.get('dividendYield'),
+                        "currency": info.get('currency'),
+                        "currentPrice": info.get('currentPrice'),
+                    }
+
+                # Data incomplete, retry
+                if attempt < max_retries - 1:
+                    delay = base_delay * (2 ** attempt)  # Exponential backoff
+                    logger.debug(f"Incomplete data for {ticker}, retrying in {delay}s (attempt {attempt + 1}/{max_retries})")
+                    await asyncio.sleep(delay)
+
+            except Exception as e:
+                if attempt == max_retries - 1:
+                    logger.exception(f"Error fetching company info for {ticker} after {max_retries} attempts")
+                    return {"error": str(e)}
+
+                delay = base_delay * (2 ** attempt)
+                logger.debug(f"Error fetching {ticker}, retrying in {delay}s: {e}")
+                await asyncio.sleep(delay)
+
+        return {"error": "Max retries exceeded"}
 
     async def get_balance_sheet(self, ticker: str, period_type: str = "quarterly", market: str = "US") -> Dict[str, Any]:
         """Fetches annual or quarterly balance sheet."""

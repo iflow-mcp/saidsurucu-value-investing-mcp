@@ -47,31 +47,43 @@ class MoatScorerProvider:
             balance_sheet = await self.yf.get_balance_sheet(ticker, "annual", market)
             cash_flow = await self.yf.get_cash_flow(ticker, "annual", market)
 
-            # Extract data for each year
+            income_table = income_stmt.get("table", [])
+            balance_table = balance_sheet.get("table", [])
+            cash_table = cash_flow.get("table", [])
+
             financials = []
 
-            # Get table data (for future multi-year extraction)
-            _income_table = income_stmt.get("table", [])
-            _balance_table = balance_sheet.get("table", [])
-            _cash_table = cash_flow.get("table", [])
+            # Extract data for each available year (up to 'years' limit)
+            num_years = min(len(income_table), years) if income_table else 0
 
-            # We need at least 'years' columns of data
-            # For simplicity, assume we can extract basic metrics
-            # TODO: Implement proper multi-year extraction
+            for i in range(num_years):
+                year_data = {
+                    "year": income_table[i].get("period", f"Year {i}"),
+                    "revenue": self._extract_value(income_table, i, "Total Revenue"),
+                    "gross_profit": self._extract_value(income_table, i, "Gross Profit"),
+                    "net_income": self._extract_value(income_table, i, "Net Income"),
+                    "total_assets": self._extract_value(balance_table, i, "Total Assets"),
+                    "total_equity": self._extract_value(balance_table, i, "Total Equity"),
+                    "operating_cash_flow": self._extract_value(cash_table, i, "Operating Cash Flow"),
+                }
 
-            # For now, return placeholder structure
-            for i in range(years):
-                financials.append({
-                    "year": 2024 - i,
-                    "revenue": 0.0,
-                    "gross_margin": 0.0,
-                    "operating_margin": 0.0,
-                    "net_income": 0.0,
-                    "total_assets": 0.0,
-                    "total_equity": 0.0,
-                    "fcf": 0.0,
-                })
+                # Calculate derived metrics
+                if year_data["revenue"] and year_data["gross_profit"]:
+                    year_data["gross_margin"] = year_data["gross_profit"] / year_data["revenue"]
+                else:
+                    year_data["gross_margin"] = 0.0
 
+                if year_data["revenue"] and year_data["net_income"]:
+                    year_data["operating_margin"] = year_data["net_income"] / year_data["revenue"]
+                else:
+                    year_data["operating_margin"] = 0.0
+
+                # FCF approximation: Operating Cash Flow (better than placeholder)
+                year_data["fcf"] = year_data["operating_cash_flow"]
+
+                financials.append(year_data)
+
+            logger.info(f"Extracted {len(financials)} years of financial data for {ticker}")
             return financials
 
         except Exception as e:
@@ -81,6 +93,47 @@ class MoatScorerProvider:
     def _safe_divide(self, numerator: float, denominator: float) -> float:
         """Safe division returning 0 if denominator is 0"""
         return numerator / denominator if denominator != 0 else 0.0
+
+    def _extract_value(
+        self,
+        table: List[Dict],
+        period_index: int,
+        line_item: str
+    ) -> float:
+        """
+        Extract a specific line item value from financial statement table.
+
+        Args:
+            table: Financial statement table
+            period_index: Which period (0=most recent, 1=previous year, etc.)
+            line_item: Name of the line item to extract
+
+        Returns:
+            Float value or 0.0 if not found
+        """
+        try:
+            if not table or period_index >= len(table):
+                return 0.0
+
+            period_data = table[period_index]
+
+            # Search for line item (case-insensitive partial match)
+            for key, value in period_data.items():
+                if line_item.lower() in key.lower():
+                    if value is None:
+                        return 0.0
+                    # Handle string values with commas or other formatting
+                    if isinstance(value, str):
+                        # Remove commas and convert to float
+                        cleaned_value = value.replace(',', '').strip()
+                        return float(cleaned_value) if cleaned_value else 0.0
+                    return float(value)
+
+            return 0.0
+
+        except Exception as e:
+            logger.debug(f"Error extracting {line_item}: {e}")
+            return 0.0
 
     # ========================================================================
     # FACTOR 1: PRICING POWER

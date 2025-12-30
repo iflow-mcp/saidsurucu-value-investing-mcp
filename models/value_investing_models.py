@@ -10,7 +10,7 @@ Pydantic models for 7 core value investing calculations:
 6. Buffett Indicator
 7. Complete Analysis
 """
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_serializer
 from typing import Optional, List, Dict, Any
 from decimal import Decimal
 
@@ -27,6 +27,11 @@ class OwnerEarningsComponents(BaseModel):
     working_capital_change: Decimal = Field(description="Change in Working Capital")
     owner_earnings: Decimal = Field(description="Final Owner Earnings = NI + D&A - CapEx - ΔWC")
 
+    @field_serializer('net_income', 'depreciation_amortization', 'capex', 'working_capital_change', 'owner_earnings')
+    def serialize_decimal(self, value: Decimal) -> float:
+        """Serialize Decimal fields as float for JSON compatibility"""
+        return float(value)
+
 
 class OwnerEarningsSonucu(BaseModel):
     """Owner Earnings calculation result"""
@@ -36,6 +41,11 @@ class OwnerEarningsSonucu(BaseModel):
     components: OwnerEarningsComponents = Field(description="Detailed breakdown of calculation")
     oe_to_net_income_ratio: float = Field(description="OE / Net Income ratio")
     quality_score: str = Field(description="Quality assessment: EXCELLENT, GOOD, FAIR, POOR")
+
+    @field_serializer('owner_earnings_usd')
+    def serialize_decimal(self, value: Decimal) -> float:
+        """Serialize Decimal fields as float for JSON compatibility"""
+        return float(value)
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -68,6 +78,11 @@ class DCFProjection(BaseModel):
     discount_factor: float = Field(description="(1 + discount_rate) ^ year")
     present_value: Decimal = Field(description="Projected OE / discount_factor")
 
+    @field_serializer('projected_oe', 'present_value')
+    def serialize_decimal(self, value: Decimal) -> float:
+        """Serialize Decimal fields as float for JSON compatibility"""
+        return float(value)
+
 
 class IntrinsicValueSonucu(BaseModel):
     """Intrinsic Value calculation using 10-year DCF"""
@@ -82,6 +97,11 @@ class IntrinsicValueSonucu(BaseModel):
     projections: List[DCFProjection] = Field(description="Year-by-year projections")
     terminal_value: Decimal = Field(description="Terminal value at year 10")
     terminal_value_present: Decimal = Field(description="Terminal value discounted to present")
+
+    @field_serializer('intrinsic_value_total', 'intrinsic_value_per_share', 'current_price', 'terminal_value', 'terminal_value_present')
+    def serialize_decimal(self, value: Decimal) -> float:
+        """Serialize Decimal fields as float for JSON compatibility"""
+        return float(value)
 
     model_config = ConfigDict(
         json_schema_extra={
@@ -151,6 +171,11 @@ class MarginOfSafetySonucu(BaseModel):
     buy_signal: bool = Field(description="True if margin >= required_margin")
     recommendation: str = Field(description="STRONG BUY, BUY, HOLD, AVOID")
 
+    @field_serializer('intrinsic_value_per_share', 'current_price')
+    def serialize_decimal(self, value: Decimal) -> float:
+        """Serialize Decimal fields as float for JSON compatibility"""
+        return float(value)
+
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -184,6 +209,11 @@ class PositionSizingSonucu(BaseModel):
     conviction_level: str = Field(description="EXTREME (12-15%), HIGH (8-12%), STANDARD (4-8%), STARTER (0-4%)")
     max_position_pct: float = Field(description="Maximum allowed position (15%)", default=0.15)
 
+    @field_serializer('recommended_position_usd')
+    def serialize_decimal(self, value: Optional[Decimal]) -> Optional[float]:
+        """Serialize Decimal fields as float for JSON compatibility"""
+        return float(value) if value is not None else None
+
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -215,6 +245,11 @@ class BuffettIndicatorSonucu(BaseModel):
         description="Strong Buy (<75), Buy (75-90), Fair (90-115), Caution (115-150), Danger (>150)"
     )
     analysis_date: str = Field(description="Date of analysis")
+
+    @field_serializer('total_market_cap_billions', 'us_gdp_billions')
+    def serialize_decimal(self, value: Decimal) -> float:
+        """Serialize Decimal fields as float for JSON compatibility"""
+        return float(value)
 
     model_config = ConfigDict(
         json_schema_extra={
