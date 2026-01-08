@@ -60,3 +60,7 @@ README_TESTING.md
 # Test files
 test_*.py
 tests/
+
+# Skill files
+warren-buffett-analyst/
+*.skill
