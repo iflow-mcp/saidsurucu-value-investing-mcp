@@ -50,3 +50,13 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Temporary documentation
+ALL_FIXES_COMPLETE.md
+FIXES_APPLIED.md
+FIXES_SUMMARY.md
+README_TESTING.md
+
+# Test files
+test_*.py
+tests/

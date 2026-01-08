@@ -71,7 +71,7 @@ def register_core_tools(app, http_client, vi_provider, moat_scorer):
 
             # SEC requires a detailed User-Agent header with contact info
             headers = {
-                "User-Agent": "Value Investing MCP Server contact@example.com",
+                "User-Agent": "Value Investing MCP Server said@betaspacestudio.com",
                 "Accept-Encoding": "gzip, deflate",
                 "Host": "www.sec.gov"
             }
