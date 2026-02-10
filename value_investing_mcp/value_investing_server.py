@@ -20,9 +20,9 @@ from providers.worldbank_provider import WorldBankProvider
 from providers.value_investing_provider import ValueInvestingProvider
 from providers.moat_scorer_provider import MoatScorerProvider
 
-from server_tools_core import register_core_tools
-from server_tools_data import register_data_tools
-from server_tools_analysis import register_analysis_tools
+from .server_tools_core import register_core_tools
+from .server_tools_data import register_data_tools
+from .server_tools_analysis import register_analysis_tools
 
 # Configure logging
 logging.basicConfig(
@@ -109,7 +109,8 @@ logger.info("All 17 tools registered successfully")
 # SERVER ENTRYPOINT
 # ============================================================================
 
-if __name__ == "__main__":
+def main():
+    """Main entry point for the MCP server."""
     # Run the server
     logger.info("Starting Value Investing MCP Server...")
     try:
@@ -119,3 +120,6 @@ if __name__ == "__main__":
         import asyncio
         asyncio.run(http_client.aclose())
         logger.info("HTTP client closed")
+
+if __name__ == "__main__":
+    main()
